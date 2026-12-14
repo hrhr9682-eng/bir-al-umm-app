@@ -593,3 +593,20 @@ addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 <div style="background:#fff0f5;padding:14px;text-align:center;font-weight:bold;border-radius:12px;margin:12px">حابة تهدي أمك وأبوك شي من قلبك؟<br>بعملك برواز أو تعليقة باسمائهم، برسمة تعبيرية هادية، بدون وجوه، بتحكي عن حبهم بدون ما ترسم ملامحهم.<br>كل غرزة فيها دعوة، وكل لون فيها حنية.<br>معمولة بإيدي، بالنفاش، على مهل، مشان توصلكم فيها روح وحب.<br>اطلبيها من هون، راسليني على صفحتي، <a href="https://www.facebook.com/noorlive123">شام الكرامة</a><div style="border-top:1px solid #d9a441;margin-top:12px;padding:10px 4px 2px;color:#7b3654;font-size:12px;font-weight:700;direction:rtl">© 2026 حسناء عبدالرحمن حاج قدور<br>جميع الحقوق محفوظة. يُمنع نسخ التطبيق أو إعادة نشره أو استغلاله تجارياً دون إذن خطي مسبق.</div></div><!-- republish-pages -->
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/bir-al-umm/OneSignalSDKWorker.js',{scope:'/bir-al-umm/'}).catch(function(){})})}</script>
 </body></html>
+<!-- زر القبلة العالمي -->
+<div onclick="document.getElementById('qiblaBox').style.display='block'" style="background:#5a0630;border:2px solid #c9a24b;border-radius:20px;padding:15px;text-align:center;color:#fff;margin:10px">
+  <div style="width:70px;height:70px;border:2px solid #c9a24b;border-radius:50%;margin:auto;background:#8e0f4a;display:flex;align-items:center;justify-content:center;font-size:35px">🧭</div>
+  <div style="margin-top:10px;font-size:18px;font-weight:bold">اتجاه القبلة</div>
+  <div style="font-size:13px;opacity:.8">عالمية - لأي دولة</div>
+</div>
+<div id="qiblaBox" style="display:none;background:#fff;border:2px solid #c9a24b;border-radius:20px;padding:15px;margin:10px;text-align:center">
+  <div style="font-size:18px;font-weight:bold;color:#5a0630">🧭 اتجاه القبلة</div>
+  <div style="width:130px;height:130px;border:2px solid #c9a24b;border-radius:50%;margin:12px auto;position:relative;background:#fff">
+    <div style="position:absolute;top:5px;left:50%;transform:translateX(-50%);font-weight:bold">ش</div>
+    <div id="qNeedle" style="position:absolute;left:50%;top:15px;width:3px;height:100px;background:gold;transform-origin:50% 50%;transform:translateX(-50%) rotate(161deg)">▲</div>
+    <div style="position:absolute;top:55px;left:0;right:0;font-size:22px">🕋</div>
+  </div>
+  <div id="qText" style="font-size:18px;font-weight:bold">القبلة: 161° من الشمال - عمّان</div>
+  <button onclick="getQibla()" style="margin-top:10px;padding:10px 18px;border-radius:20px;border:none;background:#c9a24b;color:#fff;font-size:16px">📍 حددي موقعي - لأي دولة</button>
+  <div id="qStatus" style="font-size:14px;color:#888;margin-top:6px"></div>
+  <button onclick="document.getElementById('qiblaBox').style.display='none'" style="margin-top:
