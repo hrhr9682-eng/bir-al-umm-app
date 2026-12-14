@@ -1,0 +1,6 @@
+{
+  "appId": "com.shamalkarama.biralwalidain",
+  "appName": "بر الوالدين",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}

@@ -1,0 +1,102 @@
+name: Build Android
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: hrhr9682-eng/bir-al-umm
+          path: site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare web files
+        run: |
+          mkdir www
+          cp site/index.html site/cover.jpg site/manifest.webmanifest site/icon-*.png native-prayer.js www/
+          python3 - <<'EOF'
+          import re
+          p='www/index.html'
+          s=open(p,encoding='utf-8').read()
+          s=re.sub(r'<script[^>]*onesignal[^>]*></script>','',s,flags=re.I)
+          s=re.sub(r'<script>\s*window\.OneSignalDeferred.*?</script>','',s,flags=re.S)
+          s=re.sub(r"<script>if\('serviceWorker'.*?</script>",'',s,flags=re.S)
+          s=s.replace('</body>','<script src="native-prayer.js"></script>\n</body>')
+          open(p,'w',encoding='utf-8').write(s)
+          EOF
+
+      - run: npm install
+      - run: npx cap add android
+
+      - name: Patch Android project (permission, icons, splash)
+        run: |
+          pip install pillow
+          python3 - <<'EOF'
+          import glob,os
+          from PIL import Image
+          m='android/app/src/main/AndroidManifest.xml'
+          s=open(m,encoding='utf-8').read()
+          if 'POST_NOTIFICATIONS' not in s:
+              s=s.replace('<application','<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',1)
+          open(m,'w',encoding='utf-8').write(s)
+          art=Image.open('site/icon-512.png').convert('RGBA')
+          res='android/app/src/main/res/'
+          for d,k in {'mdpi':1,'hdpi':1.5,'xhdpi':2,'xxhdpi':3,'xxxhdpi':4}.items():
+              r=res+'mipmap-%s/'%d
+              if not os.path.isdir(r): continue
+              for n in ('ic_launcher.png','ic_launcher_round.png'):
+                  art.resize((int(48*k),)*2,Image.LANCZOS).save(r+n)
+              f=int(108*k); a=int(f*0.6)
+              c=Image.new('RGBA',(f,f),(0,0,0,0))
+              c.paste(art.resize((a,a),Image.LANCZOS),((f-a)//2,)*2)
+              c.save(r+'ic_launcher_foreground.png')
+          open(res+'values/ic_launcher_background.xml','w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FEC0CB</color>\n</resources>\n')
+          for p in glob.glob(res+'**/splash.png',recursive=True):
+              w,h=Image.open(p).size
+              c=Image.new('RGB',(w,h),(254,192,203)); a=int(min(w,h)*0.45)
+              c.paste(art.resize((a,a),Image.LANCZOS),((w-a)//2,(h-a)//2)); c.save(p)
+          EOF
+
+      - run: npx cap sync android
+
+      - name: Upload keystore (created once, then reused)
+        run: |
+          [ -n "$KS_PASS" ] || { echo "Missing secret KEYSTORE_PASSWORD"; exit 1; }
+          if [ ! -f release.keystore ]; then
+            keytool -genkeypair -keystore release.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Bir Al Walidain, C=JO"
+            git config user.name github-actions
+            git config user.email actions@github.com
+            git add release.keystore
+            git commit -m "Add upload keystore"
+            git push
+          fi
+
+      - name: Build
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease
+
+      - name: Sign bundle
+        run: |
+          cp android/app/build/outputs/bundle/release/app-release.aab bir-al-walidain.aab
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore release.keystore -storepass "$KS_PASS" bir-al-walidain.aab upload
+          cp android/app/build/outputs/apk/debug/app-debug.apk bir-al-walidain-test.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-files
+          path: |
+            bir-al-walidain.aab
+            bir-al-walidain-test.apk
