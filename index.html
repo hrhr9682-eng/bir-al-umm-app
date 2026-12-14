@@ -610,3 +610,11 @@ addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
   <button onclick="getQibla()" style="margin-top:10px;padding:10px 18px;border-radius:20px;border:none;background:#c9a24b;color:#fff;font-size:16px">📍 حددي موقعي - لأي دولة</button>
   <div id="qStatus" style="font-size:14px;color:#888;margin-top:6px"></div>
   <button onclick="document.getElementById('qiblaBox').style.display='none'" style="margin-top:
+</div>
+<script>
+let qBearing=161;
+function bearingToKaaba(lat,lon){let kaLat=21.4225*Math.PI/180,kaLon=39.8262*Math.PI/180,la1=lat*Math.PI/180,lo1=lon*Math.PI/180,dLon=kaLon-lo1,y=Math.sin(dLon),x=Math.cos(la1)*Math.tan(kaLat)-Math.sin(la1)*Math.cos(dLon),b=Math.atan2(y,x)*180/Math.PI;return (b+360)%360;}
+function getQibla(){document.getElementById('qStatus').textContent='جارٍ طلب موقعك... 8 ثواني بس';if(!navigator.geolocation){document.getElementById('qStatus').textContent='جوالك ما بيدعم الموقع';return;}navigator.geolocation.getCurrentPosition(function(pos){qBearing=bearingToKaaba(pos.coords.latitude,pos.coords.longitude);document.getElementById('qText').textContent='القبلة: '+Math.round(qBearing)+'° من الشمال';document.getElementById('qStatus').textContent='تم تحديد موقعك ✅';document.getElementById('qNeedle').style.transform='translateX(-50%) rotate('+qBearing+'deg)';},function(){document.getElementById('qStatus').textContent='ما قدرنا نحدد، قرب من الشباك وجرب مرة تانية';},{timeout:8000,maximumAge:60000,enableHighAccuracy:false});}
+window.addEventListener('deviceorientation',function(e){if(e.alpha!=null){let n=document.getElementById('qNeedle');if(n) n.style.transform='translateX(-50%) rotate('+(qBearing-e.alpha)+'deg)';}});
+</script>
+</body></html>
