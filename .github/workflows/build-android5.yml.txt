@@ -1,0 +1,101 @@
+name: Build Android5
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare web files
+        run: |
+          mkdir www site
+          curl -L -o www/index.html https://hrhr9682-eng.github.io/index.html
+          cp native-prayer.js www/
+          for f in icon-192.png icon-512.png manifest.webmanifest wajiha.webp cover.jpg; do curl -L -o www/$f https://hrhr9682-eng.github.io/$f || true; done
+          cp www/icon-512.png site/icon-512.png 2>/dev/null || cp www/icon-192.png site/icon-512.png
+          python3 - <<'EOF'
+          import re
+          p='www/index.html'
+          s=open(p,encoding='utf-8').read()
+          s=re.sub(r'<script[^>]*onesignal[^>]*></script>','',s,flags=re.I)
+          s=re.sub(r'<script>\s*window\.OneSignalDeferred.*?</script>','',s,flags=re.S)
+          s=re.sub(r"<script>if\('serviceWorker'.*?</script>",'',s,flags=re.S)
+          s=s.replace('</body>','<script src="native-prayer.js"></script>\n</body>')
+          open(p,'w',encoding='utf-8').write(s)
+          EOF
+
+      - run: npm install
+      - run: npm install @capacitor/local-notifications
+      - run: npx cap add android
+
+      - name: Patch Android project (permission, icons, splash)
+        run: |
+          pip install pillow
+          python3 - <<'EOF'
+          import glob,os
+          from PIL import Image
+          m='android/app/src/main/AndroidManifest.xml'
+          s=open(m,encoding='utf-8').read()
+          for perm in ('POST_NOTIFICATIONS','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECEIVE_BOOT_COMPLETED'):
+              if perm not in s:
+                  s=s.replace('<application','<uses-permission android:name="android.permission.'+perm+'" />\n    <application',1)
+          open(m,'w',encoding='utf-8').write(s)
+          import re
+          for fp in glob.glob('android/app/src/main/res/values/strings.xml')+glob.glob('capacitor.config.*'):
+              t=open(fp,encoding='utf-8').read()
+              t=re.sub(r'(<string name="app_name">).*?(</string>)',r'\g<1>برّ وذكر وغرزة\g<2>',t)
+              t=re.sub(r'(<string name="title_activity_main">).*?(</string>)',r'\g<1>برّ وذكر وغرزة\g<2>',t)
+              t=t.replace('بر الوالدين','برّ وذكر وغرزة')
+              open(fp,'w',encoding='utf-8').write(t)
+          import os as _o
+          _icon='site/icon-512.png' if _o.path.exists('site/icon-512.png') else next((p for p in __import__('glob').glob('site/icon-*.png')), 'site/icon-192.png')
+          art=Image.open(_icon).convert('RGBA')
+          res='android/app/src/main/res/'
+          for d,k in {'mdpi':1,'hdpi':1.5,'xhdpi':2,'xxhdpi':3,'xxxhdpi':4}.items():
+              r=res+'mipmap-%s/'%d
+              if not os.path.isdir(r): continue
+              for n in ('ic_launcher.png','ic_launcher_round.png'):
+                  art.resize((int(48*k),)*2,Image.LANCZOS).save(r+n)
+              f=int(108*k); a=int(f*0.6)
+              c=Image.new('RGBA',(f,f),(0,0,0,0))
+              c.paste(art.resize((a,a),Image.LANCZOS),((f-a)//2,)*2)
+              c.save(r+'ic_launcher_foreground.png')
+          open(res+'values/ic_launcher_background.xml','w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FEC0CB</color>\n</resources>\n')
+          for p in glob.glob(res+'**/splash.png',recursive=True):
+              w,h=Image.open(p).size
+              c=Image.new('RGB',(w,h),(254,192,203)); a=int(min(w,h)*0.45)
+              c.paste(art.resize((a,a),Image.LANCZOS),((w-a)//2,(h-a)//2)); c.save(p)
+          EOF
+
+      - name: Add adhan sound
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          curl -L -o /tmp/adhan.mp3 "https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9e/Adhan-Makkah.ogg/Adhan-Makkah.ogg.mp3" || curl -L -o /tmp/adhan.mp3 "https://cdn.aladhan.com/audio/adhans/a1.mp3"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ffmpeg -y -i /tmp/adhan.mp3 -t 180 -ar 44100 android/app/src/main/res/raw/adhan.wav
+          ls -lh android/app/src/main/res/raw/
+      - run: npx cap sync android
+
+      - name: Build
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Copy apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk bir-dhikr-ghurza.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-adhan
+          path: |
+            bir-dhikr-ghurza.apk
