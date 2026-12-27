@@ -37,6 +37,7 @@ jobs:
           EOF
 
       - run: npm install
+      - run: npm install @capacitor/local-notifications
       - run: npx cap add android
 
       - name: Patch Android project (permission, icons, splash)
@@ -47,8 +48,9 @@ jobs:
           from PIL import Image
           m='android/app/src/main/AndroidManifest.xml'
           s=open(m,encoding='utf-8').read()
-          if 'POST_NOTIFICATIONS' not in s:
-              s=s.replace('<application','<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',1)
+          for perm in ('POST_NOTIFICATIONS','SCHEDULE_EXACT_ALARM','USE_EXACT_ALARM','RECEIVE_BOOT_COMPLETED'):
+              if perm not in s:
+                  s=s.replace('<application','<uses-permission android:name="android.permission.'+perm+'" />\n    <application',1)
           open(m,'w',encoding='utf-8').write(s)
           art=Image.open('site/icon-512.png').convert('RGBA')
           res='android/app/src/main/res/'
@@ -72,7 +74,7 @@ jobs:
 
       - name: Upload keystore (created once, then reused)
         run: |
-          [ -n "$KS_PASS" ] || { echo "Missing secret KEYSTORE_PASSWORD"; KS_PASS=test123; }
+          [ -n "$KS_PASS" ] || { echo "Missing secret KEYSTORE_PASSWORD"; exit 1; }
           if [ ! -f release.keystore ]; then
             keytool -genkeypair -keystore release.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Bir Al Walidain, C=JO"
             git config user.name github-actions
