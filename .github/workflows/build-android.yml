@@ -72,33 +72,17 @@ jobs:
 
       - run: npx cap sync android
 
-      - name: Upload keystore (created once, then reused)
-        run: |
-          [ -n "$KS_PASS" ] || { echo "Missing secret KEYSTORE_PASSWORD"; exit 1; }
-          if [ ! -f release.keystore ]; then
-            keytool -genkeypair -keystore release.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Bir Al Walidain, C=JO"
-            git config user.name github-actions
-            git config user.email actions@github.com
-            git add release.keystore
-            git commit -m "Add upload keystore"
-            git push
-          fi
-
       - name: Build
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug bundleRelease
+          ./gradlew assembleDebug
 
-      - name: Sign bundle
-        run: |
-          cp android/app/build/outputs/bundle/release/app-release.aab bir-al-walidain.aab
-          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore release.keystore -storepass "$KS_PASS" bir-al-walidain.aab upload
-          cp android/app/build/outputs/apk/debug/app-debug.apk bir-al-walidain-test.apk
+      - name: Prepare test apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk bir-al-walidain-test.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: app-files
           path: |
-            bir-al-walidain.aab
             bir-al-walidain-test.apk
